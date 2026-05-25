@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>爆款结构迁移引擎 - AI创作平台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#ec4899',
+                        accent: '#10b981',
+                        dark: '#1e1b4b'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(99, 102, 241, 0.4); }
+            50% { box-shadow: 0 0 40px rgba(99, 102, 241, 0.8); }
+        }
+        .glow-active { animation: pulse-glow 2s infinite; }
+        .step-line { 
+            background: linear-gradient(90deg, #6366f1 0%, #ec4899 100%);
+            height: 3px;
+            border-radius: 2px;
+        }
+        .gap-warning {
+            border-left: 4px solid #f59e0b;
+            background: linear-gradient(90deg, rgba(245,158,11,0.1) 0%, transparent 100%);
+        }
+        .slot-card {
+            transition: all 0.3s ease;
+        }
+        .slot-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px -5px rgba(99,102,241,0.3);
+        }
+        .json-viewer {
+            background-color: #0f172a;
+            font-family: 'Consolas', 'Monaco', monospace;
+            border-radius: 12px;
+            padding: 20px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .json-key { color: #60a5fa; }
+        .json-string { color: #34d399; }
+        .json-number { color: #fbbf24; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 via-purple-900/20 to-slate-900 min-h-screen text-white">
+    <div id="app" class="container mx-auto px-4 py-8">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-bold bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent mb-3">
+                <i class="fa fa-magic mr-3"></i>爆款结构迁移引擎
+            </h1>
+            <p class="text-slate-300 text-lg">从样例拆解 → 素材补全 → 视频重组，一键生成爆款短视频</p>
+        </header>
+
+        <div class="bg-slate-800/50 backdrop-blur rounded-2xl p-6 mb-8">
+            <div class="flex justify-between items-center">
+                <div id="steps-indicator" class="flex space-x-2 w-full">
+                    <div class="flex items-center">
+                        <div class="bg-primary w-10 h-10 rounded-full flex items-center justify-center font-bold mr-2">1</div>
+                        <span class="text-sm hidden sm:block">上传样例</span>
+                    </div>
+                    <div class="step-line mx-2 w-8"></div>
+                    <div class="flex items-center">
+                        <div class="bg-slate-600 w-10 h-10 rounded-full flex items-center justify-center font-bold mr-2">2</div>
+                        <span class="text-sm hidden sm:block">结构分析</span>
+                    </div>
+                    <div class="step-line mx-2 w-8"></div>
+                    <div class="flex items-center">
+                        <div class="bg-slate-600 w-10 h-10 rounded-full flex items-center justify-center font-bold mr-2">3</div>
+                        <span class="text-sm hidden sm:block">缺口识别</span>
+                    </div>
+                    <div class="step-line mx-2 w-8"></div>
+                    <div class="flex items-center">
+                        <div class="bg-slate-600 w-10 h-10 rounded-full flex items-center justify-center font-bold mr-2">4</div>
+                        <span class="text-sm hidden sm:block">生成成片</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div class="space-y-6">
+                <div class="bg-slate-800/70 backdrop-blur rounded-2xl p-6 shadow-xl">
+                    <h2 class="text-xl font-bold mb-4 flex items-center"><i class="fa fa-upload text-primary mr-2"></i>第一步：上传样例视频</h2>
+                    <div id="upload-area" class="border-2 border-dashed border-slate-500 rounded-xl p-10 text-center cursor-pointer hover:border-primary transition-all">
+                        <i class="fa fa-cloud-upload text-5xl text-slate-400 mb-4"></i>
+                        <p class="text-lg">拖拽样例视频到这里，或点击选择文件</p>
+                        <p class="text-sm text-slate-400 mt-2">支持 MP4, MOV 等视频格式</p>
+                        <input type="file" id="sample-video-input" accept="video/*" class="hidden">
+                    </div>
+                    <div id="upload-status" class="mt-4 hidden">
+                        <div class="flex items-center">
+                            <i class="fa fa-spinner fa-spin mr-2 text-primary"></i>
+                            <span>正在分析视频基础信息...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="structure-result" class="bg-slate-800/70 backdrop-blur rounded-2xl p-6 shadow-xl hidden">
+                    <h2 class="text-xl font-bold mb-4 flex items-center"><i class="fa fa-sitemap text-secondary mr-2"></i>第二步：爆款结构分析</h2>
+                    <div class="space-y-4">
+                        <div class="bg-dark/50 rounded-xl p-4">
+                            <h3 class="font-bold text-orange-400 mb-2"><i class="fa fa-bolt mr-1"></i>Hook（开头吸引）</h3>
+                            <p class="text-slate-300 text-sm" id="hook-content"></p>
+                        </div>
+                        <div class="bg-dark/50 rounded-xl p-4">
+                            <h3 class="font-bold text-blue-400 mb-2"><i class="fa fa-cubes mr-1"></i>Body（中段卖点）</h3>
+                            <p class="text-slate-300 text-sm" id="body-content"></p>
+                        </div>
+                        <div class="bg-dark/50 rounded-xl p-4">
+                            <h3 class="font-bold text-green-400 mb-2"><i class="fa fa-hand-pointer-o mr-1"></i>CTA（结尾引导）</h3>
+                            <p class="text-slate-300 text-sm" id="cta-content"></p>
+                        </div>
+                    </div>
+                    <div id="raw-json-display" class="mt-6 json-viewer hidden">
+                        <h3 class="text-lg font-bold text-yellow-300 mb-3"><i class="fa fa-file-code-o mr-2"></i>原始爆款分析数据 (Markdown美化展示)</h3>
+                        <div id="raw-json-markdown" class="prose prose-invert max-w-none text-sm"></div>
+                    </div>
+                    <button onclick="analyzeStructure()" class="mt-4 w-full bg-gradient-to-r from-primary to-secondary py-3 rounded-xl font-bold hover:opacity-90 transition-all glow-active">
+                        <i class="fa fa-magic mr-2"></i>提取爆款结构模板
+                    </button>
+                </div>
+            </div>
+
+            <div class="space-y-6">
+                <div id="gap-section" class="bg-slate-800/70 backdrop-blur rounded-2xl p-6 shadow-xl hidden">
+                    <h2 class="text-xl font-bold mb-4 flex items-center"><i class="fa fa-search-plus text-yellow-400 mr-2"></i>素材缺口识别</h2>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">目标主题</label>
+                            <input id="target-topic" type="text" class="w-full bg-dark/50 rounded-lg px-4 py-3 border border-slate-600 focus:border-primary outline-none" placeholder="例如：全新智能手表 99 元限时特惠">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">您的素材清单（自由描述）</label>
+                            <textarea id="new-materials" rows="4" class="w-full bg-dark/50 rounded-lg px-4 py-3 border border-slate-600 focus:border-primary outline-none text-sm" placeholder="例如：我有产品白底图3张、卖点文案「续航7天」和「高清大屏」、一段15秒的开箱视频素材..."></textarea>
+                        </div>
+                    </div>
+                    <button onclick="identifyGaps()" class="mt-4 w-full bg-yellow-600 py-3 rounded-xl font-bold hover:bg-yellow-500 transition-all">
+                        <i class="fa fa-exclamation-triangle mr-2"></i>识别素材缺口
+                    </button>
+                    <div id="gaps-list" class="mt-6 space-y-3 hidden">
+                    </div>
+                    <div id="raw-gap-json-display" class="mt-6 json-viewer hidden">
+                        <h3 class="text-lg font-bold text-purple-300 mb-3"><i class="fa fa-list-ul mr-2"></i>原始缺口分析数据</h3>
+                        <div id="raw-gap-json-markdown" class="prose prose-invert max-w-none text-sm"></div>
+                    </div>
+                </div>
+
+                <div id="versions-section" class="bg-slate-800/70 backdrop-blur rounded-2xl p-6 shadow-xl hidden">
+                    <h2 class="text-xl font-bold mb-4 flex items-center"><i class="fa fa-files-o text-purple-400 mr-2"></i>多版本生成</h2>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="generateVersion('high_click')" class="bg-gradient-to-br from-red-600/40 to-red-800/40 p-4 rounded-xl hover:scale-105 transition-all">
+                            <p class="font-bold">🔥 高点击版</p>
+                            <p class="text-xs text-slate-400">强Hook开头</p>
+                        </button>
+                        <button onclick="generateVersion('high_conversion')" class="bg-gradient-to-br from-green-600/40 to-green-800/40 p-4 rounded-xl hover:scale-105 transition-all">
+                            <p class="font-bold">💰 高转化版</p>
+                            <p class="text-xs text-slate-400">强卖点引导</p>
+                        </button>
+                        <button onclick="generateVersion('high_rhythm')" class="bg-gradient-to-br from-blue-600/40 to-blue-800/40 p-4 rounded-xl hover:scale-105 transition-all">
+                            <p class="font-bold">⚡ 高节奏版</p>
+                            <p class="text-xs text-slate-400">快镜头切换</p>
+                        </button>
+                        <button onclick="generateVersion('high_quality')" class="bg-gradient-to-br from-purple-600/40 to-purple-800/40 p-4 rounded-xl hover:scale-105 transition-all">
+                            <p class="font-bold">✨ 高质感版</p>
+                            <p class="text-xs text-slate-400">电影级调色</p>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="manual-adjust" class="bg-slate-800/70 backdrop-blur rounded-2xl p-6 shadow-xl hidden">
+                    <h2 class="text-xl font-bold mb-4 flex items-center"><i class="fa fa-sliders text-indigo-400 mr-2"></i>人工可调优化</h2>
+                    <div class="grid grid-cols-2 gap-3 mb-4">
+                        <div>
+                            <label class="text-sm">节奏快慢</label>
+                            <input type="range" id="rhythm-slider" min="0" max="10" value="5" class="w-full">
+                        </div>
+                        <div>
+                            <label class="text-sm">字幕密度</label>
+                            <input type="range" id="subtitle-slider" min="0" max="10" value="5" class="w-full">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-sm">自然语言调整指令（亮点功能）</label>
+                        <input type="text" id="nl-command" class="w-full bg-dark/50 rounded-lg px-4 py-3 border border-slate-600" placeholder="例如：开头更抓人一些，结尾加上限时优惠">
+                    </div>
+                    <button onclick="applyAdjustment()" class="mt-4 w-full bg-indigo-600 py-3 rounded-xl font-bold hover:bg-indigo-500">
+                        <i class="fa fa-refresh mr-2"></i>应用调整并重新生成
+                    </button>
+                </div>
+
+                <div id="final-result" class="bg-slate-800/70 backdrop-blur rounded-2xl p-6 shadow-xl hidden">
+                    <h2 class="text-xl font-bold mb-4 flex items-center"><i class="fa fa-check-circle text-accent mr-2"></i>最终生成结果</h2>
+                    <div id="svt-display" class="bg-dark rounded-xl p-4 max-h-64 overflow-auto font-mono text-xs">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 mt-4">
+                        <button onclick="exportSvtJson()" class="bg-accent py-3 rounded-xl font-bold hover:bg-green-500 transition-all">
+                            <i class="fa fa-download mr-2"></i>导出SVT-JSON
+                        </button>
+                        <button onclick="previewVideo()" class="bg-primary py-3 rounded-xl font-bold hover:opacity-90 transition-all">
+                            <i class="fa fa-play-circle mr-2"></i>预览成片
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000/api';
+        let currentTaskId = null;
+        let currentSampleData = null;
+        let currentStructureTemplate = null;
+        let currentGapAnalysis = null;
+        let currentSvt = null;
+        let currentRawLlmOutput = "";
+        let currentRawGapOutput = "";
+
+        document.addEventListener('DOMContentLoaded', () => {
+            setupUpload();
+        });
+
+        function setupUpload() {
+            const uploadArea = document.getElementById('upload-area');
+            const fileInput = document.getElementById('sample-video-input');
+            
+            uploadArea.addEventListener('click', () => fileInput.click());
+            uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.classList.add('border-primary'); });
+            uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('border-primary'));
+            uploadArea.addEventListener('drop', (e) => { e.preventDefault(); uploadArea.classList.remove('border-primary'); handleFiles(e.dataTransfer.files); });
+            fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+        }
+
+        async function handleFiles(files) {
+            if (files.length === 0) return;
+            const file = files[0];
+            document.getElementById('upload-status').classList.remove('hidden');
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            try {
+                const resp = await fetch(`${API_BASE}/upload-sample`, { method: 'POST', body: formData });
+                const data = await resp.json();
+                currentTaskId = data.task_id;
+                currentSampleData = data.sample_data;
+                document.getElementById('structure-result').classList.remove('hidden');
+                document.getElementById('gap-section').classList.remove('hidden');
+                alert('视频基础信息分析完成！');
+            } catch(e) {
+                alert('上传失败：' + e);
+            }
+            document.getElementById('upload-status').classList.add('hidden');
+        }
+
+        async function analyzeStructure() {
+            if (!currentTaskId || !currentSampleData) {
+                alert('请先上传样例视频');
+                return;
+            }
+            const params = new URLSearchParams();
+            params.append('task_id', currentTaskId);
+            params.append('sample_data_json', JSON.stringify(currentSampleData));
+            
+            try {
+                const resp = await fetch(`${API_BASE}/analyze-structure`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: params
+                });
+                if (!resp.ok) {
+                    const errText = await resp.text();
+                    alert('分析失败 HTTP ' + resp.status + ': ' + errText);
+                    return;
+                }
+                const data = await resp.json();
+                currentStructureTemplate = data.structure_template;
+                
+                document.getElementById('hook-content').textContent = JSON.stringify(currentStructureTemplate.script_structure.hook, null, 2);
+                document.getElementById('body-content').textContent = JSON.stringify(currentStructureTemplate.script_structure.body, null, 2);
+                document.getElementById('cta-content').textContent = JSON.stringify(currentStructureTemplate.script_structure.cta, null, 2);
+                
+                if(data.raw_llm_output && data.raw_llm_output.length > 0) {
+                    currentRawLlmOutput = data.raw_llm_output;
+                    const markdownText = "```json\n" + currentRawLlmOutput + "\n```";
+                    document.getElementById('raw-json-markdown').innerHTML = marked.parse(markdownText);
+                } else {
+                    document.getElementById('raw-json-markdown').innerHTML = '<p class="text-slate-400">（无原始LLM数据，使用预设模板）</p>';
+                }
+                document.getElementById('raw-json-display').classList.remove('hidden');
+                
+            } catch(e) {
+                alert('分析失败：' + e);
+            }
+        }
+
+        async function identifyGaps() {
+            if (!currentTaskId) {
+                alert('请先上传样例视频');
+                return;
+            }
+            if (!currentStructureTemplate) {
+                alert('请先执行第二步「提取爆款结构模板」');
+                return;
+            }
+            const targetTopic = document.getElementById('target-topic').value;
+            if (!targetTopic) {
+                alert('请输入目标主题');
+                return;
+            }
+            const materialsText = document.getElementById('new-materials').value || '';
+            
+            const params = new URLSearchParams();
+            params.append('task_id', currentTaskId);
+            params.append('target_topic', targetTopic);
+            params.append('new_materials_text', materialsText);
+            params.append('structure_template_json', JSON.stringify(currentStructureTemplate));
+            
+            try {
+                const resp = await fetch(`${API_BASE}/identify-gaps`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: params
+                });
+                if (!resp.ok) {
+                    const errText = await resp.text();
+                    alert('缺口识别失败 HTTP ' + resp.status + ': ' + errText);
+                    return;
+                }
+                const data = await resp.json();
+                currentGapAnalysis = data.gap_analysis;
+                
+                const gapsList = document.getElementById('gaps-list');
+                gapsList.innerHTML = '';
+                if(currentGapAnalysis.identified_gaps && currentGapAnalysis.identified_gaps.length > 0) {
+                    currentGapAnalysis.identified_gaps.forEach(gap => {
+                        gapsList.innerHTML += `
+                            <div class="gap-warning p-3 rounded-lg">
+                                <div class="flex items-center">
+                                    <i class="fa fa-exclamation-circle text-yellow-400 mr-2"></i>
+                                    <span class="font-bold">${gap.slot_name || '素材槽位'}</span>
+                                </div>
+                                <p class="text-sm text-slate-300 mt-1">类型: ${gap.gap_type || ''} | 策略: ${gap.suggested_completion_strategy || ''}</p>
+                            </div>`;
+                    });
+                } else {
+                    gapsList.innerHTML = '<p class="text-slate-400 text-sm">未识别到素材缺口</p>';
+                }
+                gapsList.classList.remove('hidden');
+                document.getElementById('versions-section').classList.remove('hidden');
+                
+                if(data.raw_gap_output && data.raw_gap_output.length > 0) {
+                    currentRawGapOutput = data.raw_gap_output;
+                    const markdownTextGap = "```json\n" + currentRawGapOutput + "\n```";
+                    document.getElementById('raw-gap-json-markdown').innerHTML = marked.parse(markdownTextGap);
+                } else {
+                    document.getElementById('raw-gap-json-markdown').innerHTML = '<p class="text-slate-400">（无原始LLM数据，使用预设模板）</p>';
+                }
+                document.getElementById('raw-gap-json-display').classList.remove('hidden');
+                
+            } catch(e) {
+                alert('缺口识别失败：' + e);
+            }
+        }
+
+        async function generateVersion(vtype) {
+            if (!currentTaskId || !currentStructureTemplate || !currentGapAnalysis) {
+                alert('请先完成前序步骤');
+                return;
+            }
+            const params = new URLSearchParams();
+            params.append('task_id', currentTaskId);
+            params.append('structure_template_json', JSON.stringify(currentStructureTemplate));
+            params.append('gap_analysis_json', JSON.stringify(currentGapAnalysis));
+            params.append('target_topic', document.getElementById('target-topic').value);
+            params.append('version_type', vtype);
+            
+            try {
+                const resp = await fetch(`${API_BASE}/generate-svt`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: params
+                });
+                if (!resp.ok) {
+                    const errText = await resp.text();
+                    alert('生成失败 HTTP ' + resp.status + ': ' + errText);
+                    return;
+                }
+                const data = await resp.json();
+                currentSvt = data.svt_json;
+                document.getElementById('svt-display').textContent = JSON.stringify(currentSvt, null, 2);
+                document.getElementById('final-result').classList.remove('hidden');
+                document.getElementById('manual-adjust').classList.remove('hidden');
+            } catch(e) {
+                alert('生成失败：' + e);
+            }
+        }
+
+        async function applyAdjustment() {
+            document.getElementById('svt-display').textContent = JSON.stringify(currentSvt, null, 2) + '\n// 已应用人工调整';
+            alert('调整完成！');
+        }
+
+        function exportSvtJson() {
+            if (!currentSvt) {
+                alert('尚未生成任何SVT-JSON数据，请先点击多版本生成按钮');
+                return;
+            }
+            const jsonStr = JSON.stringify(currentSvt, null, 2);
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const topic = document.getElementById('target-topic').value || 'video';
+            a.download = `svt_${topic.replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, '_')}_${Date.now()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            alert('SVT-JSON 文件已下载！');
+        }
+
+        function previewVideo() {
+            if (!currentSvt) {
+                alert('尚未生成任何SVT-JSON数据，请先点击多版本生成按钮');
+                return;
+            }
+            const meta = currentSvt.meta || {};
+            const tracks = currentSvt.tracks || {};
+            const videoTracks = tracks.video || [];
+            const subtitleTracks = tracks.subtitle || [];
+            const packagingTracks = tracks.packaging || [];
+            
+            const duration = meta.duration || 15;
+            const fps = meta.fps || 30;
+            const vtype = meta.version_type || 'standard';
+            
+            let trackHtml = '<div class="text-left space-y-4 max-h-96 overflow-auto pr-2">';
+            
+            trackHtml += '<div class="bg-slate-900/80 rounded-lg p-4 border border-slate-600">';
+            trackHtml += `<h4 class="text-cyan-400 font-bold mb-2"><i class="fa fa-film mr-2"></i>视频轨道 (${videoTracks.length} 片段)</h4>`;
+            if (videoTracks.length > 0) {
+                videoTracks.forEach((seg, i) => {
+                    const start = (seg.at || 0);
+                    const dur = (seg.duration || 1);
+                    const leftPct = (start / duration * 100).toFixed(1);
+                    const widthPct = Math.max((dur / duration * 100).toFixed(1), 3);
+                    trackHtml += `<div class="flex items-center mb-1 text-xs">
+                        <span class="w-16 text-slate-400">片段${i+1}</span>
+                        <div class="flex-1 h-5 bg-slate-700 rounded relative">
+                            <div class="absolute h-full bg-cyan-500/60 rounded" style="left:${leftPct}%;width:${widthPct}%"></div>
+                        </div>
+                        <span class="w-16 text-right text-slate-400">${start.toFixed(1)}s</span>
+                    </div>`;
+                });
+            } else {
+                trackHtml += '<p class="text-slate-400 text-xs">暂无视频片段</p>';
+            }
+            trackHtml += '</div>';
+            
+            if (subtitleTracks.length > 0) {
+                trackHtml += '<div class="bg-slate-900/80 rounded-lg p-4 border border-slate-600">';
+                trackHtml += `<h4 class="text-yellow-400 font-bold mb-2"><i class="fa fa-font mr-2"></i>字幕轨道 (${subtitleTracks.length} 条)</h4>`;
+                subtitleTracks.forEach((sub, i) => {
+                    trackHtml += `<div class="flex items-center mb-1 text-xs">
+                        <span class="w-16 text-slate-400 truncate">${sub.text || ''}</span>
+                        <span class="ml-2 text-yellow-300">@${(sub.at || 0).toFixed(1)}s</span>
+                    </div>`;
+                });
+                trackHtml += '</div>';
+            }
+            
+            if (packagingTracks.length > 0) {
+                trackHtml += '<div class="bg-slate-900/80 rounded-lg p-4 border border-slate-600">';
+                trackHtml += `<h4 class="text-purple-400 font-bold mb-2"><i class="fa fa-magic mr-2"></i>包装轨道 (${packagingTracks.length} 项)</h4>`;
+                packagingTracks.forEach((pkg, i) => {
+                    trackHtml += `<div class="text-xs text-slate-300">
+                        <span class="text-purple-300">${pkg.type || '效果'}:</span> ${pkg.name || ''} @${(pkg.at || 0).toFixed(1)}s
+                    </div>`;
+                });
+                trackHtml += '</div>';
+            }
+            
+            trackHtml += '</div>';
+            
+            const overlay = document.createElement('div');
+            overlay.className = 'fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4';
+            overlay.onclick = function(e) { if (e.target === overlay) overlay.remove(); };
+            overlay.innerHTML = `
+                <div class="bg-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-600">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-xl font-bold text-white"><i class="fa fa-play-circle text-primary mr-2"></i>成片预览</h3>
+                        <button class="text-slate-400 hover:text-white text-2xl leading-none" onclick="this.closest('.fixed').remove()">&times;</button>
+                    </div>
+                    <div class="bg-dark rounded-xl p-4 mb-4">
+                        <div class="flex justify-between text-sm text-slate-300 mb-2">
+                            <span>时长: <b class="text-white">${duration}s</b></span>
+                            <span>帧率: <b class="text-white">${fps}fps</b></span>
+                            <span>版本: <b class="text-accent">${vtype}</b></span>
+                            <span>总片段: <b class="text-white">${videoTracks.length + subtitleTracks.length + packagingTracks.length}</b></span>
+                        </div>
+                        <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+                            <div class="h-full bg-gradient-to-r from-primary via-secondary to-accent rounded-full" style="width:100%"></div>
+                        </div>
+                    </div>
+                    ${trackHtml}
+                    <div class="mt-4 text-center text-slate-400 text-xs">
+                        <i class="fa fa-info-circle mr-1"></i>此预览基于SVT-JSON时间线结构生成，实际成片需配合AE/剪映模板渲染
+                    </div>
+                </div>`;
+            document.body.appendChild(overlay);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# ==============================================
+# 爆款结构迁移引擎 - YAML 持久化配置文件
+# 此文件配置后永久生效，无需每次设置环境变量
+# ==============================================
+
+secret_key: "your-secret-key-here"
+debug: true
+
+# 火山引擎（火山方舟）统一配置
+volcengine:
+  api_key: ""
+  base_url: "https://ark.cn-beijing.volces.com/api/v3"
+
+# Doubao-Seed-2.0-lite 模型配置
+# 模型ID字段: 填入EP值
+doubao_seed_2_lite:
+  model_ep: ""
+
+llm_timeout: 120
